@@ -91,6 +91,14 @@ describe('settings persistence', () => {
     expect(s.atrMethod).toBe('sma');
   });
 
+  it('저장된 「가장 큰 캔들」 SL 방식은 「최근 저점·고점」으로 되돌린다 (선택지에서 뺌, 2026-11-29)', () => {
+    const st = memoryStorage();
+    st.setItem(SETTINGS_KEY, JSON.stringify({ ...DEFAULT_SETTINGS, slMode: 'spike', lookback: 80 }));
+    const s = loadSettings(st);
+    expect(s.slMode).toBe('swing');
+    expect(s.lookback).toBe(80);
+  });
+
   it('roundtrip', () => {
     const st = memoryStorage();
     saveSettings(st, { ...DEFAULT_SETTINGS, swingBars: 3 });

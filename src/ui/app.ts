@@ -17,7 +17,7 @@ import {
 import { DRAW_PALETTE, DRAWING_KINDS, DRAWING_NAMES, isColor, placingHint, type Drawing, type DrawingKind } from '../core/drawings';
 import { decimalsOf, formatPrice, snapToTick } from '../core/price';
 import { boxShiftOf, createScenario, replaceAuto, restoreAuto, setBoxShift, setEntry, setLevel, type Scenario } from '../core/scenario';
-import { DEFAULT_SETTINGS, SL_BUFFER_PCT_RANGE, SL_MODES, sanitizeSettings, type AnalysisSettings, type SlMode } from '../core/settings';
+import { DEFAULT_SETTINGS, SL_BUFFER_PCT_RANGE, SL_MODES_PICKABLE, sanitizeSettings, type AnalysisSettings, type SlMode } from '../core/settings';
 import {
   DEFAULT_SIZING,
   DEFAULT_FEE_TIER,
@@ -79,7 +79,7 @@ const DEFAULT_UI: UiSelection = { provider: 'bybit', symbol: 'BTCUSDT', timefram
  */
 type SettingField = { key: keyof AnalysisSettings; label: string; hint?: string; options?: [string, string][]; step?: string; modes?: SlMode[] };
 const CORE_SETTINGS: SettingField[] = [
-  { key: 'slMode', label: 'SL 방식', options: SL_MODES.map((m) => [m, SL_MODE_NAMES[m]]) },
+  { key: 'slMode', label: 'SL 방식', options: SL_MODES_PICKABLE.map((m) => [m, SL_MODE_NAMES[m]]) },
   // 저점으로 칠 바닥의 크기: 양옆 몇 봉보다 낮아야 하는지 (숫자 대신 세 단계)
   { key: 'swingBars', label: '바닥 크기', modes: ['swing'], options: SWING_LEVELS.map(([n, label]) => [String(n), label]) },
   { key: 'slLowestBars', label: '봉 수', modes: ['lowestN'] },
@@ -89,8 +89,8 @@ const CORE_SETTINGS: SettingField[] = [
 ];
 const ADVANCED_SETTINGS: SettingField[] = [
   // 평균 캔들 크기 = ATR. '가장 큰 캔들' 방식에서만 쓴다
-  { key: 'atrPeriod', label: '평균 캔들 크기 (봉)', hint: '큰 캔들 방식' },
-  { key: 'atrMethod', label: '평균 내는 법', hint: '큰 캔들 방식', options: [['wilder', '최근 봉 중시'], ['sma', '단순 평균']] },
+  { key: 'atrPeriod', label: '평균 캔들 크기 (봉)', hint: '큰 캔들 방식', modes: ['spike'] },
+  { key: 'atrMethod', label: '평균 내는 법', hint: '큰 캔들 방식', modes: ['spike'], options: [['wilder', '최근 봉 중시'], ['sma', '단순 평균']] },
   { key: 'boxOffsetBars', label: '박스 시작 (봉)' },
   { key: 'boxExtendBars', label: '박스 연장 (봉)' },
   { key: 'staleAfterSec', label: '지연 판정 (초)' },

@@ -561,7 +561,7 @@ test('auto-suggestion settings: one-line summary, only the core items, the chose
   await expect(page.getByTestId('setting-slBufferPct')).toHaveCount(0);
   await expect(page.getByTestId('setting-mode-help')).toHaveText('내려왔다 다시 오른 바닥 (숏은 올라갔다 다시 내린 꼭대기)');
   // SL 방식 이름은 트레이더 용어 대신 차트 모양으로, 바닥 크기는 숫자 대신 세 단계
-  await expect(page.getByTestId('setting-slMode').locator('option')).toHaveText(['최근 저점·고점', 'N봉 중 최저·최고가', '직전 봉 저가·고가', '가장 큰 캔들']);
+  await expect(page.getByTestId('setting-slMode').locator('option')).toHaveText(['최근 저점·고점', 'N봉 중 최저·최고가', '직전 봉 저가·고가']);
   await expect(page.getByTestId('setting-swingBars').locator('option')).toHaveText(['잔물결도 (SL 가깝게)', '보통', '큰 굽이만 (SL 멀게)']);
   await expect(page.getByTestId('setting-swingBars')).toHaveValue('2');
   await page.getByTestId('setting-slMode').selectOption('lowestN');
@@ -574,7 +574,8 @@ test('auto-suggestion settings: one-line summary, only the core items, the chose
   await expect(page.getByTestId('setting-staleAfterSec')).toBeHidden();
   await page.getByTestId('settings-advanced').locator('summary').click();
   await expect(page.getByTestId('setting-staleAfterSec')).toBeVisible();
-  await expect(page.getByTestId('setting-atrPeriod')).toBeVisible();
+  // 평균 캔들 크기는 「가장 큰 캔들」 전용이라 그 방식을 뺀 뒤로는 안 보인다
+  await expect(page.getByTestId('setting-atrPeriod')).toBeHidden();
 
   // 계산 중에 바꾸면 그 자리에서 자동 SL이 다시 계산된다 (엔트리·시각 그대로)
   await page.getByTestId('btn-long').click();

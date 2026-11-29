@@ -95,6 +95,8 @@ export function loadSettings(storage: StorageLike): AnalysisSettings {
     const parsed: unknown = raw === null ? null : JSON.parse(raw);
     // 스윙 SL(slLowestBars와 함께 추가)이 생기기 전에 저장된 설정의 SL 방식은 그때의 기본값이라 새 기본값으로 바꾼다
     if (isObject(parsed) && !('slLowestBars' in parsed)) delete parsed.slMode;
+    // 「가장 큰 캔들」은 선택지에서 뺐다(2026-11-29 사용자: 이전 파동 마디 저점 기준이어야 함) — 남아 있으면 기본값(최근 저점·고점)으로
+    if (isObject(parsed) && parsed.slMode === 'spike') delete parsed.slMode;
     return sanitizeSettings(parsed);
   } catch {
     return sanitizeSettings(null);

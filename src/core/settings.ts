@@ -3,6 +3,8 @@ import type { AtrMethod } from './atr';
 /** 확정된 전략이 아닌 MVP 초기 가정값. 설정 패널에서 바꿀 수 있다. */
 export type SlMode = 'swing' | 'lowestN' | 'prevCandle' | 'spike';
 export const SL_MODES: SlMode[] = ['swing', 'lowestN', 'prevCandle', 'spike'];
+/** 설정 화면에서 고를 수 있는 SL 방식 — 「가장 큰 캔들」(spike)은 계산 코드만 남기고 뺐다 (2026-11-29) */
+export const SL_MODES_PICKABLE: SlMode[] = ['swing', 'lowestN', 'prevCandle'];
 
 export interface AnalysisSettings {
   /**
