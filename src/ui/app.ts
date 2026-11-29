@@ -1175,7 +1175,7 @@ export class App {
       const open = chartWrap.dataset.tools !== 'open';
       chartWrap.dataset.tools = open ? 'open' : 'closed';
       tools.toggle.textContent = open ? '‹' : '›';
-      tools.toggle.title = open ? '작도 도구 접기' : '작도 도구 열기 (추세선·수평선·평행 채널·피보나치)';
+      tools.toggle.title = open ? '작도 도구 접기' : '작도 도구 열기 (추세선·수평선·수직선·평행 채널·피보나치·% 자)';
       try {
         this.d.storage.setItem(DRAW_TOOLS_KEY, open ? 'open' : 'closed');
       } catch {
@@ -1321,7 +1321,7 @@ export class App {
     }
     const toggle = h(
       'button',
-      { type: 'button', class: 'draw-toggle', 'data-testid': 'draw-toggle', title: open ? '작도 도구 접기' : '작도 도구 열기 (추세선·수평선·평행 채널·피보나치·% 자)' },
+      { type: 'button', class: 'draw-toggle', 'data-testid': 'draw-toggle', title: open ? '작도 도구 접기' : '작도 도구 열기 (추세선·수평선·수직선·평행 채널·피보나치·% 자)' },
       open ? '‹' : '›',
     );
     const buttons = new Map<DrawingKind, HTMLButtonElement>();
