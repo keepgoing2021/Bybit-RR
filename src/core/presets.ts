@@ -7,6 +7,8 @@ export interface PresetLevel {
   label: string;
   price: number;
   target: 'sl' | 'tp';
+  /** 손절 후보 점선 색 (SL 방식마다 다름). 손익비 점선은 없음 */
+  color?: string;
 }
 
 /** 박스 오른쪽에 그리는 손익비 점선 */

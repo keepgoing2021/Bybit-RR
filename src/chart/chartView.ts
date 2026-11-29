@@ -51,6 +51,8 @@ export interface OverlayInput {
   slCandle: { time: number; durationMs: number; label: string } | null;
   /** 손익비 점선 (누르면 TP 설정) */
   presets: PresetLevel[];
+  /** 손절 후보 점선 (누르면 그 방식으로 손절, 폰은 보기만). 없으면 빈 배열 */
+  slPresets?: PresetLevel[];
   /** 박스를 진입 봉에서 오른쪽으로 옮긴 봉 수 */
   shiftBars: number;
   /** 2차 이후 분할 진입 가격선 (진행 중 시나리오만) */
@@ -898,6 +900,7 @@ export class ChartView {
       highlight: this.withLabelY(this.highlightRange(o.slCandle)),
       active: this.dragging ?? this.hover,
       presets: o.presets,
+      slPresets: o.slPresets ?? [],
       hoverPreset: this.hoverPreset,
       splits: o.splits,
       avgLines: o.avgLines,
@@ -940,7 +943,10 @@ export class ChartView {
   private presetAt(x: number, y: number) {
     if (!this.overlay?.draggable) return null;
     const g = this.prim.computeGeometry();
-    return g ? hitTestPreset(g, x, y) : null;
+    const p = g ? hitTestPreset(g, x, y) : null;
+    // 폰: 손절 후보 점선은 보기만 (붙어 있으면 손가락으로 고르기 어려워 카드로 고른다)
+    if (p?.target === 'sl' && p.id.startsWith('slc-') && window.matchMedia?.('(max-width: 640px)').matches) return null;
+    return p;
   }
 
   private bindPointer(): void {
@@ -1065,7 +1071,7 @@ export class ChartView {
       const p = preset?.id ?? null;
       const body = !h && p === null && this.overlay !== null && this.mover.hover(x, y);
       el.style.cursor = h ? 'ns-resize' : p !== null ? 'pointer' : body ? 'grab' : '';
-      el.title = preset ? `누르면 TP를 손익비 ${preset.label} 자리(${preset.price})로 옮깁니다` : '';
+      el.title = !preset ? '' : preset.id.startsWith('slc-') ? `누르면 손절을 ${preset.label} 자리(${preset.price})로 옮깁니다` : `누르면 TP를 손익비 ${preset.label} 자리(${preset.price})로 옮깁니다`;
       if (h !== this.hover || p !== this.hoverPreset) {
         // 칩 위에서는 가로 십자선이 글자를 가로지르지 않게 잠시 숨긴다
         if ((p !== null) !== (this.hoverPreset !== null)) this.chart.applyOptions({ crosshair: { horzLine: { visible: p === null, labelVisible: p === null } } });

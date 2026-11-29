@@ -30,6 +30,8 @@ export interface OverlayModel {
   active: 'sl' | 'tp' | 'entry' | null;
   /** 손익비 점선 */
   presets: PresetLevel[];
+  /** 손절 후보 점선 (SL 방식마다 색) */
+  slPresets?: PresetLevel[];
   /** 마우스가 올라간 점선 id */
   hoverPreset: string | null;
   /** 2차 이후 분할 진입 가격선 */
@@ -115,7 +117,7 @@ export class RRBoxPrimitive implements ISeriesPrimitive<Time> {
     return computeBoxGeometry(
       {
         side: m.side, entry: m.entry, sl: m.sl, tp: m.tp, startLogical: m.startLogical, endLogical: m.endLogical,
-        presets: m.presets, splits: m.splits, avgLines: m.avgLines, hunt: m.hunt,
+        presets: m.presets, slPresets: m.slPresets, splits: m.splits, avgLines: m.avgLines, hunt: m.hunt,
       },
       mapper,
     );
@@ -172,6 +174,24 @@ export class RRBoxPrimitive implements ISeriesPrimitive<Time> {
         ctx.setLineDash([]);
         ctx.globalAlpha = m.closed ? 0.55 : 1;
         rrChip(ctx, p.label, g.x2 - 3, p.y, hot);
+      }
+      ctx.globalAlpha = m.closed ? 0.55 : 1;
+
+      // 손절 후보 점선 (2026-11-30): 방식마다 색, 흐리게. 지금 SL은 SL 선이 이미 있어 빠져 있다. 오른쪽 끝 칩이 누르는 자리
+      for (const p of g.slPresets) {
+        const hot = m.hoverPreset === p.id;
+        const color = p.color ?? THEME.loss;
+        ctx.globalAlpha = hot ? 1 : 0.55;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = hot ? 1.5 : 1;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(g.x1, Math.round(p.y) + 0.5);
+        ctx.lineTo(g.x2, Math.round(p.y) + 0.5);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = hot ? 1 : 0.8;
+        colorChip(ctx, hot ? `${p.label} → 손절` : p.label, g.x2 - 3, p.y, color, hot);
       }
       ctx.globalAlpha = m.closed ? 0.55 : 1;
 
@@ -514,6 +534,25 @@ function avgChip(ctx: Ctx, text: string, right: number, y: number, final: boolea
 }
 
 /** 손익비 점선 이름표 '1:x': 오른쪽 정렬 칩. '1:'(과 '→ TP')은 초록, x만 빨강 */
+/** 손절 후보 칩: 그 방식 색 테두리·글자, 오른쪽 정렬 */
+function colorChip(ctx: Ctx, label: string, right: number, y: number, color: string, hot: boolean): void {
+  ctx.font = `700 11px ${THEME.font}`;
+  const w = ctx.measureText(label).width + 12;
+  const h = 16;
+  const left = right - w;
+  ctx.fillStyle = hot ? THEME.chipHot : THEME.chipDark;
+  roundRect(ctx, left, y - h / 2, w, h, 4);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = hot ? 1.5 : 1;
+  roundRect(ctx, left + 0.5, y - h / 2 + 0.5, w - 1, h - 1, 4);
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, left + 6, y + 0.5);
+}
+
 function rrChip(ctx: Ctx, label: string, right: number, y: number, hot: boolean): void {
   const head = label.slice(0, 2); // '1:'
   const num = label.slice(2);

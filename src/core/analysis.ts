@@ -1,6 +1,6 @@
 import { tpForRR } from './presets';
 import { formatPrice, snapToTick } from './price';
-import type { AnalysisSettings, SlMode } from './settings';
+import { SL_MODES_PICKABLE, type AnalysisSettings, type SlMode } from './settings';
 import { selectSpikeCandle } from './spike';
 import { findSwings } from './swing';
 import { barEnd, isClosedBy } from './timeframe';
@@ -42,6 +42,11 @@ export interface AutoTP {
 export interface AutoLevels {
   sl: AutoSL;
   tp: AutoTP;
+  /**
+   * 고를 수 있는 SL 방식 3개를 같은 엔트리·같은 시각·같은 시간봉으로 계산한 후보 (2026-11-30, 패널 카드·차트 점선).
+   * 이 필드 전에 저장된 계산엔 없음
+   */
+  candidates?: AutoSL[];
 }
 
 export interface AnalyzeInput {
@@ -64,13 +69,23 @@ export interface AnalyzeInput {
  * 무효한 SL은 price=null로 두고 사유를 남기며, 다른 후보로 대체하지 않는다.
  */
 export function analyzeAutoLevels(i: AnalyzeInput): AutoLevels {
-  const sl = analyzeSL(i);
-  return { sl, tp: defaultTP(i, sl) };
+  const candidates = SL_MODES_PICKABLE.map((slMode) => analyzeSL({ ...i, settings: { ...i.settings, slMode } }));
+  const sl = candidates.find((c) => c.method === i.settings.slMode) ?? analyzeSL(i);
+  return { sl, tp: defaultTP(i.side, i.entry, i.tickSize, i.settings.defaultRR, sl), candidates };
 }
 
-function defaultTP(i: AnalyzeInput, sl: AutoSL): AutoTP {
-  const rr = i.settings.defaultRR;
-  const price = tpForRR(i.side, i.entry, sl.price, rr, i.tickSize);
+/**
+ * 후보 중 하나를 자동 SL로 (카드·차트 점선을 눌렀을 때). 시장 데이터를 다시 받지 않는다.
+ * TP는 그 SL에서 기본 손익비 자리. 그 방식의 후보가 없으면 null
+ */
+export function pickCandidate(auto: AutoLevels, mode: SlMode, side: Side, entry: number, tickSize: number, rr: number): AutoLevels | null {
+  const sl = auto.candidates?.find((c) => c.method === mode);
+  if (!sl) return null;
+  return { ...auto, sl, tp: defaultTP(side, entry, tickSize, rr, sl) };
+}
+
+function defaultTP(side: Side, entry: number, tickSize: number, rr: number, sl: AutoSL): AutoTP {
+  const price = tpForRR(side, entry, sl.price, rr, tickSize);
   if (price === null) {
     return { price: null, candidatePrice: null, status: 'unavailable', reason: '유효한 자동 TP 없음: 자동 SL이 없어 기본 손익비 자리를 정할 수 없음', rr };
   }

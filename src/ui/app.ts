@@ -2,7 +2,8 @@ import { ChartView, type OverlayInput } from '../chart/chartView';
 import { DRAW_COLOR, DRAW_LINE_WIDTH } from '../chart/drawingsPrimitive';
 import { isThemeMode, setThemeMode, THEME, type ThemeMode } from '../chart/theme';
 import { CONFIG } from '../config';
-import { analyzeAutoLevels, type AutoSL } from '../core/analysis';
+import { analyzeAutoLevels, pickCandidate, type AutoSL } from '../core/analysis';
+import { lossPct, SL_PICK_COLORS, slPickName, slPickView } from './slPick';
 import { captureEntry, evaluateFreshness, type FeedSnapshot, type Freshness } from '../core/freshness';
 import { barRemainingMs, formatCountdown } from '../core/countdown';
 import { applyTrade } from '../core/liveCandle';
@@ -81,8 +82,9 @@ type SettingField = { key: keyof AnalysisSettings; label: string; hint?: string;
 const CORE_SETTINGS: SettingField[] = [
   { key: 'slMode', label: 'SL 방식', options: SL_MODES_PICKABLE.map((m) => [m, SL_MODE_NAMES[m]]) },
   // 저점으로 칠 바닥의 크기: 양옆 몇 봉보다 낮아야 하는지 (숫자 대신 세 단계)
-  { key: 'swingBars', label: '바닥 크기', modes: ['swing'], options: SWING_LEVELS.map(([n, label]) => [String(n), label]) },
-  { key: 'slLowestBars', label: '봉 수', modes: ['lowestN'] },
+  // 후보 카드 3개가 늘 같이 계산되므로 방식별 숫자도 늘 보인다 (2026-11-30)
+  { key: 'swingBars', label: '가까운 바닥 크기', options: SWING_LEVELS.map(([n, label]) => [String(n), label]) },
+  { key: 'slLowestBars', label: 'N봉 최저의 봉 수' },
   { key: 'lookback', label: '찾을 봉 수', modes: ['spike'] },
   // 스탑 털림 방지(%)는 자주 바꾸는 핵심 값이라 여기 대신 패널 손절 줄 바로 아래에 둔다
   { key: 'defaultRR', label: '기본 손익비 1:', step: '0.1' },
@@ -322,6 +324,9 @@ export class App {
       },
       onPreset: (which, price) => {
         if (!this.scenario || which === 'entry') return; // 점선(1:2 등)은 SL·TP 자리만
+        // 손절 후보 점선: 그 방식을 고른 것과 같다 (카드 누르기)
+        const cand = which === 'sl' ? this.scenario.auto.candidates?.find((c) => c.price === price) : undefined;
+        if (cand) return this.pickSlCandidate(cand.method);
         this.scenario = setLevel(this.scenario, which, price);
         this.persist();
         this.renderNow(true);
@@ -633,6 +638,7 @@ export class App {
         reason: `유효한 자동 SL 없음: SL 기준 시간봉(${tfName(slTf)}) 데이터 조회 실패 (${error})`,
       };
       auto.tp = { price: null, candidatePrice: null, status: 'unavailable', reason: '유효한 자동 TP 없음: 자동 SL이 없어 기본 손익비 자리를 정할 수 없음', rr: settings.defaultRR };
+      auto.candidates = [];
     }
     return auto;
   }
@@ -644,6 +650,36 @@ export class App {
 
   private defaultSlBasis(): Timeframe {
     return this.settings.slMode === 'prevCandle' ? defaultSlTf(this.ui.timeframe) : this.ui.timeframe;
+  }
+
+  /**
+   * 손절 후보 카드·차트 점선을 눌렀을 때: 그 방식의 후보를 자동 SL로 (직접 옮긴 SL이어도 — 사용자가 고른 것).
+   * TP는 자동이면 그 SL의 기본 손익비 자리로. 고른 방식은 설정에 저장해 다음 계산에도 쓴다.
+   * SL 시간봉은 그대로 둔다 (방식마다 기본 시간봉이 달라도 지금 보이는 후보가 바뀌지 않게)
+   */
+  private pickSlCandidate(mode: SlMode): void {
+    const s = this.scenario;
+    if (!s || s.status !== 'active') return;
+    const auto = pickCandidate(s.auto, mode, s.side, s.capturedEntry ?? s.entry, s.tickSize, this.settings.defaultRR);
+    if (!auto || auto.sl.price === null) {
+      this.toast(auto?.sl.reason?.replace('유효한 자동 SL 없음: ', '이 방식은 지금 손절 자리가 없어요: ') ?? '이 계산은 후보가 없어요. LONG/SHORT를 다시 누르세요.');
+      return;
+    }
+    const slTf = this.currentSlTf();
+    this.settings = sanitizeSettings({ ...this.settings, slMode: mode });
+    saveSettings(this.d.storage, this.settings);
+    this.ui.slBasis = slTf === this.defaultSlBasis() ? undefined : slTf;
+    this.scenario = {
+      ...s,
+      auto,
+      settings: this.settings,
+      applied: { sl: auto.sl.price, tp: s.source.tp === 'auto' ? auto.tp.price : s.applied.tp },
+      source: { ...s.source, sl: 'auto' },
+    };
+    this.persist();
+    this.renderSettings();
+    this.renderTopbar();
+    this.renderNow(true);
   }
 
   /** 상단 'SL 기준'을 바꾸면 지금 계산의 자동 SL을 같은 엔트리·같은 시각 기준으로 다시 계산한다 */
@@ -1058,6 +1094,8 @@ export class App {
       }
     });
     const tp = priceRow('tp', '목표');
+    // 손절 자리 고르기 카드 (손절 줄 바로 아래)
+    const slPick = slPickView((m) => this.pickSlCandidate(m), (tf) => void this.onSlBasisChange(tf));
     // 자동 제안 근거는 카드로 늘 보이지 않고 '자동' 표시에 마우스를 올리면 (title).
     // 자동 SL을 못 정했을 때만 그 이유를 손절 줄 아래에 노랗게 보여 준다
     const slWhy = h('p', { class: 'sl-warning', 'data-testid': 'sl-rationale', hidden: true });
@@ -1107,7 +1145,7 @@ export class App {
         'div',
         { class: 'panel-card levels', 'data-testid': 'group-levels' },
         cardHead('levels', '진입 / 손절 / 목표'),
-        h('div', { class: 'prices' }, entry.row, sl.row, bufferRow, slWhy, tp.row),
+        h('div', { class: 'prices' }, entry.row, sl.row, slPick.el, slWhy, bufferRow, tp.row),
         times,
         planOld,
       ),
@@ -1159,7 +1197,7 @@ export class App {
     const settings = h(
       'details',
       { class: 'settings' },
-      h('summary', {}, h('span', {}, '자동 제안 설정'), settingsSummaryEl),
+      h('summary', {}, h('span', {}, '⚙ 세부 설정'), settingsSummaryEl),
       settingsBody,
       advanced,
       h('p', { class: 'muted small' }, '바꾸면 바로 다시 계산 (직접 고친 값은 유지)'),
@@ -1306,7 +1344,7 @@ export class App {
     return {
       picker, tf, sltf, long, short, status, statusReason, themeBtn, structBtn, volPeakBtn, pullbackBtn, pullbackLabel, volPeakPeriod,
       loadError, chart, empty, card, sideChip, title, entry, times, planOld, rr, rrInput, rrLabel, rrChips, rrTp, rrProfitNote, reasons, bufferInput, bufferChips, bufferNote,
-      sl, tp, slWhy, sizing, restore, del, settingsInputs, settingRows, modeHelp, settingsSummaryEl, toast, undo, tools, tour, flow, watch, watchBtn, watchHandle, layout, panes, splitBtns, symbolList, mainLabel, journalForm, journalWarn, nav,
+      sl, tp, slWhy, slPick, sizing, restore, del, settingsInputs, settingRows, modeHelp, settingsSummaryEl, toast, undo, tools, tour, flow, watch, watchBtn, watchHandle, layout, panes, splitBtns, symbolList, mainLabel, journalForm, journalWarn, nav,
       topbar, moreBtn, morePanel, tfChips, chartHeadTools, tourBtn, fullBtn,
     };
   }
@@ -2449,8 +2487,11 @@ export class App {
     e.sl.badge.title = slWhy;
     e.tp.badge.title = tpRationale(s.auto.tp, s.side);
     const slFailed = s.auto.sl.status !== 'ok' && s.source.sl !== 'manual';
-    setText(e.slWhy, slFailed ? `${slWhy}. SL을 직접 넣거나 자동 제안 설정의 SL 방식·SL 기준을 바꿔 보세요` : '');
+    const hasPick = (s.auto.candidates ?? []).some((c) => c.status === 'ok');
+    setText(e.slWhy, slFailed ? (hasPick ? '이 방식은 지금 손절 자리가 없어요. 위 후보 중 하나를 누르거나 손절을 직접 넣으세요' : `${slWhy}. 손절을 직접 넣거나 「어느 시간봉 바닥?」을 바꿔 보세요`) : '');
+    e.slWhy.title = slFailed ? slWhy : '';
     show(e.slWhy, slFailed);
+    e.slPick.render(s, this.ui.timeframe, this.currentSlTf(), PHONE.matches);
     this.renderSlBuffer();
     const plan = this.renderSizing(s);
     this.rollChanged(s.id, rrNow);
@@ -2498,6 +2539,14 @@ export class App {
           }
         : null,
       presets: rrLevels(s.side, s.entry, s.applied.sl, s.tickSize),
+      slPresets:
+        draggable && s.status === 'active'
+          ? (s.auto.candidates ?? []).flatMap((c) =>
+              c.status === 'ok' && c.price !== null
+                ? [{ id: `slc-${c.method}`, target: 'sl' as const, price: c.price, color: SL_PICK_COLORS[c.method], label: `${slPickName(c, s.side)} −${formatPct(lossPct(s.entry, c.price))}` }]
+                : [],
+            )
+          : [],
       splits: plan ? plan.tranches.slice(1).map((t) => ({ price: t.price, label: `${t.n}차 ${(t.share * 100).toFixed(0)}%` })) : [],
       // 분할별 체결 시 예상 평단: 2차 체결 시 … 전부 체결 시 (1차 체결 시 = 진입가라 따로 그리지 않음)
       avgLines:

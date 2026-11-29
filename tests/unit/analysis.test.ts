@@ -349,3 +349,26 @@ describe('analyzeAutoLevels — SL from the latest confirmed swing on the chart 
     expect(r.sl.reason).toContain('데이터 부족');
   });
 });
+
+describe('SL 후보 3개 (2026-11-30 카드·차트 점선)', () => {
+  const slTf = { timeframe: '1' as const, candles: ltfWithSpike() };
+  it('고를 수 있는 세 방식을 모두 같은 입력으로 계산하고, 고른 방식이 자동 SL', () => {
+    const r = analyzeAutoLevels(input({ settings: LOWEST, slTf }));
+    expect(r.candidates?.map((c) => c.method)).toEqual(['swing', 'lowestN', 'prevCandle']);
+    expect(r.sl).toEqual(r.candidates?.[1]);
+    expect(r.sl.price).toBe(98.5); // 20봉 안에 스파이크 저가
+    expect(r.candidates?.[2].status).toBe('ok'); // 직전 봉 저가 99.5
+    expect(r.candidates?.[2].price).toBe(99.5);
+  });
+
+  it('pickCandidate: 다른 후보로 바꾸면 TP도 그 SL의 기본 손익비 자리', async () => {
+    const { pickCandidate } = await import('../../src/core/analysis');
+    const r = analyzeAutoLevels(input({ settings: { ...LOWEST, defaultRR: 2 }, slTf }));
+    const p = pickCandidate(r, 'prevCandle', 'LONG', 100, 0.1, 2)!;
+    expect(p.sl.method).toBe('prevCandle');
+    expect(p.sl.price).toBe(99.5);
+    expect(p.tp.price).toBe(101);
+    expect(p.candidates).toBe(r.candidates);
+    expect(pickCandidate({ sl: r.sl, tp: r.tp }, 'swing', 'LONG', 100, 0.1, 2)).toBeNull(); // 예전 저장분 = 후보 없음
+  });
+});

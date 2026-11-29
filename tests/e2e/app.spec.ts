@@ -539,6 +539,48 @@ async function setSetting(page: Page, key: string, value: string) {
   await control.blur();
 }
 
+test('손절 자리 고르기: 카드 3개(가격·손실%), 누르면 그 방식으로 손절·목표, 고른 방식은 다음 계산에도; 시간봉 칩', async ({ page }) => {
+  await open(page, { tf: '15' });
+  await page.getByTestId('btn-long').click();
+  await expect.poll(() => scenario(page)).not.toBeNull();
+  const pick = page.getByTestId('sl-pick');
+  await expect(pick).toBeVisible();
+  await expect(page.locator('.sl-pick-card')).toHaveCount(3);
+  await expect(page.getByTestId('sl-pick-swing')).toHaveAttribute('aria-pressed', 'true');
+  const s0 = (await scenario(page))!;
+  expect(s0.auto.candidates?.map((c) => c.method)).toEqual(['swing', 'lowestN', 'prevCandle']);
+  // 지금 SL과 다른 자리가 있는 후보 하나 (시험용 시세는 시각마다 달라 어느 것이 될지 정해 두지 않는다)
+  const other = s0.auto.candidates!.find((c) => c.method !== 'swing' && c.status === 'ok' && c.price !== s0.applied.sl)!;
+  expect(other).toBeTruthy();
+  const card = page.getByTestId(`sl-pick-${other.method}`);
+  await card.click();
+  await expect(card).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('sl-pick-swing')).toHaveAttribute('aria-pressed', 'false');
+  const s1 = (await scenario(page))!;
+  expect(s1.applied.sl).toBe(other.price);
+  expect(s1.source.sl).toBe('auto');
+  expect(s1.auto.sl.method).toBe(other.method);
+  await expect(page.getByTestId('settings-summary')).toHaveText(other.method === 'lowestN' ? '20봉 중 최저·최고가 · 1:1.5' : '직전 봉 저가·고가 · 1:1.5');
+  // 손으로 옮긴 SL도 카드를 누르면 그 자리로
+  await setLevel(page, 'sl', (s1.entry - 50).toFixed(1));
+  await expect(card).toHaveAttribute('aria-pressed', 'false');
+  await card.click();
+  await expect.poll(async () => (await scenario(page))!.applied.sl).toBe(other.price);
+  // 차트의 후보 점선(오른쪽 칩)을 눌러도 같다
+  const g = (await rendered(page))!;
+  const line = g.slPresets[0];
+  expect(line).toBeTruthy();
+  const r = await chartRect(page);
+  await page.mouse.click(r.left + g.x2 - 12, r.top + line.y);
+  await expect.poll(async () => (await scenario(page))!.applied.sl).toBe(line.price);
+  await expect(page.getByTestId(`sl-pick-${line.id.slice(4)}`)).toHaveAttribute('aria-pressed', 'true');
+  // 시간봉 칩: 1시간봉 바닥으로 다시 계산
+  await page.locator('[data-testid="sl-tf-chip"][data-tf="60"]').click();
+  await expect(page.locator('[data-testid="sl-tf-chip"][data-tf="60"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('sltf')).toHaveValue('60');
+  await expect.poll(async () => (await scenario(page))!.auto.candidates?.[0].timeframe).toBe('60');
+});
+
 async function setSlMode(page: Page, mode: string) {
   const details = page.locator('details.settings');
   if (!(await details.evaluate((d) => (d as HTMLDetailsElement).open))) await details.locator(':scope > summary').click();
@@ -557,7 +599,7 @@ test('auto-suggestion settings: one-line summary, only the core items, the chose
     page.locator('details.settings .setting').evaluateAll((rows) =>
       rows.filter((r) => (r as HTMLElement).checkVisibility()).map((r) => (r as HTMLElement).dataset.key),
     );
-  expect(await visible()).toEqual(['slMode', 'swingBars', 'defaultRR']);
+  expect(await visible()).toEqual(['slMode', 'swingBars', 'slLowestBars', 'defaultRR']);
   await expect(page.getByTestId('setting-slBufferPct')).toHaveCount(0);
   await expect(page.getByTestId('setting-mode-help')).toHaveText('내려왔다 다시 오른 바닥 (숏은 올라갔다 다시 내린 꼭대기)');
   // SL 방식 이름은 트레이더 용어 대신 차트 모양으로, 바닥 크기는 숫자 대신 세 단계
@@ -565,10 +607,10 @@ test('auto-suggestion settings: one-line summary, only the core items, the chose
   await expect(page.getByTestId('setting-swingBars').locator('option')).toHaveText(['잔물결도 (SL 가깝게)', '보통', '큰 굽이만 (SL 멀게)']);
   await expect(page.getByTestId('setting-swingBars')).toHaveValue('2');
   await page.getByTestId('setting-slMode').selectOption('lowestN');
-  expect(await visible()).toEqual(['slMode', 'slLowestBars', 'defaultRR']);
+  expect(await visible()).toEqual(['slMode', 'swingBars', 'slLowestBars', 'defaultRR']);
   await expect(summary).toHaveText('20봉 중 최저·최고가 · 1:1.5');
   await page.getByTestId('setting-slMode').selectOption('prevCandle');
-  expect(await visible()).toEqual(['slMode', 'defaultRR']);
+  expect(await visible()).toEqual(['slMode', 'swingBars', 'slLowestBars', 'defaultRR']);
   await page.getByTestId('setting-slMode').selectOption('swing');
   // 고급은 접혀 있다가 펼치면 보인다
   await expect(page.getByTestId('setting-staleAfterSec')).toBeHidden();
@@ -614,7 +656,12 @@ test('스탑 털림 방지 (SL buffer) sits right under the SL row: chips 0/0.5/
   // 손절 줄 바로 다음, 가격 카드 안
   const row = page.getByTestId('sl-buffer-row');
   await expect(row).toBeVisible();
-  expect(await row.evaluate((el) => el.previousElementSibling?.classList.contains('sl') && !!el.closest('[data-testid=group-levels]'))).toBe(true);
+  // 손절 줄 → 손절 자리 고르기 카드(2026-11-30) → (자동 SL 없음 안내) → 스탑 털림 방지
+  expect(await row.evaluate((el) => {
+    let p = el.previousElementSibling;
+    while (p && (p.classList.contains('sl-pick') || p.classList.contains('sl-warning'))) p = p.previousElementSibling;
+    return p?.classList.contains('sl') && !!el.closest('[data-testid=group-levels]');
+  })).toBe(true);
   const chips = page.getByTestId('sl-buffer-chip');
   await expect(chips).toHaveText(['0%', '0.5%', '1%', '2%']);
   const lit = () => chips.evaluateAll((els) => els.filter((e) => e.getAttribute('aria-pressed') === 'true').map((e) => e.textContent));
@@ -694,7 +741,7 @@ test('SL timeframe can be picked in every SL mode: default = chart, picking anot
   } else {
     // 자동 SL을 못 정했으면 그 이유가 손절 줄 아래에 보인다
     await expect(page.getByTestId('sl-rationale')).toBeVisible();
-    await expect(page.getByTestId('sl-rationale')).toContainText('유효한 자동 SL 없음');
+    await expect(page.getByTestId('sl-rationale')).toHaveText(/손절 자리가 없어요|유효한 자동 SL 없음/);
   }
 
   // 직접 옮긴 SL은 SL 기준을 바꿔도 그대로 (알림)

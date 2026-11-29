@@ -4039,3 +4039,120 @@ a.watch-nodata:not(.has-quote) .watch-price {
     display: none;
   }
 }
+
+/* 손절 자리 고르기 (2026-11-30): 손절 줄 아래 후보 카드 3개 + 시간봉 칩. 색은 차트 점선과 같다 (--pick) */
+.sl-pick {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--card-line);
+  border-radius: 12px;
+  background: var(--well);
+}
+.sl-pick-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.sl-pick-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--loss);
+}
+.sl-pick-hint,
+.sl-tf-label {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.sl-pick-cards {
+  display: grid;
+  gap: 6px;
+}
+button.sl-pick-card {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--card-line);
+  background: var(--card);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+button.sl-pick-card:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--pick) 60%, transparent);
+}
+button.sl-pick-card.on {
+  border-color: var(--pick);
+  background: color-mix(in srgb, var(--pick) 13%, var(--card));
+}
+button.sl-pick-card:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.sl-pick-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--pick);
+}
+.sl-pick-text {
+  display: grid;
+  min-width: 0;
+}
+.sl-pick-text b {
+  font-size: 13px;
+  font-weight: 700;
+}
+.sl-pick-text small {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sl-pick-value {
+  font-family: var(--mono);
+  font-feature-settings: 'tnum', 'zero';
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--loss);
+  white-space: nowrap;
+}
+button.sl-pick-card:disabled .sl-pick-value {
+  color: var(--muted);
+  font-weight: 500;
+}
+.sl-tf-row {
+  display: grid;
+  gap: 5px;
+  margin-top: 2px;
+}
+.sl-tf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+button.sl-tf-chip {
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 15px;
+  border: 1px solid var(--card-line);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+button.sl-tf-chip:hover {
+  color: var(--text);
+  border-color: var(--line-hover);
+}
+button.sl-tf-chip.on {
+  color: var(--ink);
+  border-color: var(--loss);
+  background: color-mix(in srgb, var(--loss) 14%, transparent);
+}

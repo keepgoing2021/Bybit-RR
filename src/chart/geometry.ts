@@ -17,6 +17,8 @@ export interface BoxInput {
   endLogical: number;
   /** 손익비 점선 (누르면 그 가격으로 TP 설정). 엔트리에서 바깥쪽 순서 */
   presets?: PresetLevel[];
+  /** 손절 후보 점선 (누르면 그 방식으로 손절). 지금 SL과 같은 가격은 그리지 않는다 */
+  slPresets?: PresetLevel[];
   /** 2차 이후 분할 진입 가격선 */
   splits?: SplitLine[];
   /** 분할별 예상 평단 (2차 체결 시 … 전부 체결 시). 분할이 없으면 없음 */
@@ -81,6 +83,7 @@ export interface BoxGeometry {
   loss: Rect | null;
   handles: { sl: Rect | null; tp: Rect | null };
   presets: (PresetLevel & { y: number })[];
+  slPresets: (PresetLevel & { y: number })[];
   /** 분할 가격선. showLabel=false면 이름표가 엔트리·다른 분할과 겹쳐서 선만 그린다 (10분할 등) */
   splits: (SplitLine & { y: number; showLabel: boolean })[];
   /** 분할별 예상 평단 선. showLabel=false면 이름표가 다른 것과 겹쳐서 선만 그린다 */
@@ -119,6 +122,10 @@ export function computeBoxGeometry(i: BoxInput, m: CoordMapper): BoxGeometry | n
     loss: band(ySl),
     handles: { sl: handle(ySl), tp: handle(yTp) },
     presets: spaced(i.presets ?? [], m, yEntry),
+    slPresets: (i.slPresets ?? []).flatMap((p) => {
+      const y = m.priceToY(p.price);
+      return y === null || (i.sl !== null && Math.abs(p.price - i.sl) < 1e-9) ? [] : [{ ...p, y }];
+    }),
     ...labeledInside(i, m, yEntry, x2 - x1),
     hunt: huntGeometry(i.hunt ?? null, m, x1, x2),
   };
@@ -206,7 +213,7 @@ export function hitTestPreset(g: BoxGeometry, x: number, y: number, tol = 4): (P
   if (x < g.x1 || x > g.x2) return null;
   const reach = x >= g.x2 - PRESET_LABEL_ZONE ? Math.max(tol, 9) : tol;
   let best: (PresetLevel & { y: number }) | null = null;
-  for (const p of g.presets) {
+  for (const p of [...g.presets, ...(g.slPresets ?? [])]) {
     const d = Math.abs(p.y - y);
     if (d <= reach && (!best || d < Math.abs(best.y - y))) best = p;
   }
