@@ -178,6 +178,7 @@ const svg = (body: string) =>
 const DRAW_ICONS: Record<DrawingKind | 'clear', string> = {
   trend: svg('<line x1="4" y1="16" x2="16" y2="4"/><circle cx="4" cy="16" r="1.8" fill="currentColor"/><circle cx="16" cy="4" r="1.8" fill="currentColor"/>'),
   hline: svg('<line x1="2" y1="10" x2="18" y2="10"/><circle cx="10" cy="10" r="1.8" fill="currentColor"/>'),
+  vline: svg('<line x1="10" y1="2" x2="10" y2="18"/><circle cx="10" cy="10" r="1.8" fill="currentColor"/>'),
   channel: svg('<line x1="3" y1="12" x2="14" y2="4"/><line x1="6" y1="16" x2="17" y2="8"/><line x1="4.5" y1="14" x2="15.5" y2="6" stroke-dasharray="2 2" stroke-width="1"/>'),
   fib: svg('<line x1="3" y1="4" x2="17" y2="4"/><line x1="3" y1="8" x2="17" y2="8"/><line x1="3" y1="11" x2="17" y2="11"/><line x1="3" y1="16" x2="17" y2="16"/><line x1="4" y1="16" x2="16" y2="4" stroke-dasharray="2 2" stroke-width="1"/>'),
   measure: svg('<rect x="3" y="4" width="14" height="12" rx="1" stroke-dasharray="2 2" stroke-width="1"/><line x1="10" y1="15" x2="10" y2="6"/><path d="M7.5 8.5L10 6l2.5 2.5"/>'),

@@ -198,6 +198,7 @@ export class ChartView {
     this.drawPrim = new DrawingsPrimitive(
       () => this.drawMapper(),
       (p) => p.toFixed(decimalsOf(this.tickSize)),
+      (ms) => cb.formatTime(ms),
     );
     this.structPrim = new StructurePrimitive(() => this.drawMapper());
     this.series.attachPrimitive(this.structPrim);
@@ -726,7 +727,9 @@ export class ChartView {
     if (g.part === 'point') {
       const a = this.anchorAt(x, y);
       if (!a) return;
-      next = setPoint(g.orig, g.index, g.orig.kind === 'hline' ? { time: g.orig.points[0].time, price: a.price } : a);
+      // 수평선은 가격만, 수직선은 시각만 움직인다
+      const keep = g.orig.points[0];
+      next = setPoint(g.orig, g.index, g.orig.kind === 'hline' ? { time: keep.time, price: a.price } : g.orig.kind === 'vline' ? { time: a.time, price: keep.price } : a);
     } else {
       const ts = this.chart.timeScale();
       const l0 = ts.coordinateToLogical(g.x0);

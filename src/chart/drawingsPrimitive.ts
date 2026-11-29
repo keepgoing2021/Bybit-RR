@@ -46,6 +46,7 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
   constructor(
     private readonly mapper: () => DrawMapper | null,
     private readonly format: (price: number) => string,
+    private readonly formatTime: (ms: number) => string = (ms) => new Date(ms).toISOString(),
   ) {
     const renderer: IPrimitivePaneRenderer = { draw: (t) => this.draw(t) };
     this.views = [{ zOrder: () => 'top', renderer: () => renderer }];
@@ -87,11 +88,31 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
       });
   }
 
-  private draw(target: DrawTarget): void {
+  /** 수직선 시각 라벨 (아래 시간축) */
+  timeAxisViews(): readonly ISeriesPrimitiveAxisView[] {
     const m = this.mapper();
-    if (!m) return;
+    if (!m) return [];
+    return this.model.drawings
+      .filter((d) => d.kind === 'vline')
+      .map((d) => {
+        const time = d.points[0].time;
+        return {
+          coordinate: () => m.toX(time) ?? -100,
+          text: () => this.formatTime(time),
+          textColor: () => THEME.chipText,
+          backColor: () => d.color ?? DRAW_COLOR,
+          visible: () => true,
+          tickVisible: () => true,
+        };
+      });
+  }
+
+  private draw(target: DrawTarget): void {
+    const m0 = this.mapper();
+    if (!m0) return;
     const { drawings, selectedId, hoverId, draft } = this.model;
-    target.useMediaCoordinateSpace(({ context: ctx }) => {
+    target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+      const m: DrawMapper = { ...m0, height: mediaSize.height };
       ctx.save();
       for (const d of drawings) {
         const s = shapeOf(d, m);
@@ -141,6 +162,11 @@ function paint(ctx: Ctx, s: Shape, m: DrawMapper, format: (p: number) => string,
     case 'hline': {
       const y = Math.round(s.y) + 0.5;
       line(ctx, { x: 0, y }, { x: m.width, y }, c, w);
+      break;
+    }
+    case 'vline': {
+      const x = Math.round(s.x) + 0.5;
+      line(ctx, { x, y: 0 }, { x, y: m.height ?? 10_000 }, c, w);
       break;
     }
     case 'channel': {

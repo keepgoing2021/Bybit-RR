@@ -7,6 +7,7 @@ const M = 60_000;
 const m: DrawMapper = { toX: (t) => (t / M) * 10, toY: (p) => (200 - p) * 2, width: 500 };
 const trend: Drawing = { id: 't', kind: 'trend', points: [{ time: 10 * M, price: 150 }, { time: 30 * M, price: 170 }] }; // (100,100)→(300,60)
 const hline: Drawing = { id: 'h', kind: 'hline', points: [{ time: 20 * M, price: 120 }] }; // y 160
+const vline: Drawing = { id: 'v', kind: 'vline', points: [{ time: 25 * M, price: 120 }] }; // x 250
 const fib: Drawing = { id: 'f', kind: 'fib', points: [{ time: 10 * M, price: 100 }, { time: 30 * M, price: 200 }] }; // 1 at y200, 0 at y0
 const channel: Drawing = {
   id: 'c', kind: 'channel',
@@ -23,6 +24,12 @@ describe('distToSegment', () => {
 describe('shapeOf', () => {
   it('trend is a segment between its two points', () => {
     expect(shapeOf(trend, m)).toEqual({ kind: 'trend', a: { x: 100, y: 100 }, b: { x: 300, y: 60 } });
+  });
+
+  it('vertical line sits at its time, whatever the price', () => {
+    expect(shapeOf(vline, m)).toEqual({ kind: 'vline', x: 250, time: 25 * M });
+    expect(hitTestDrawing(vline, m, 253, 10)).toEqual({ part: 'body' });
+    expect(hitTestDrawing(vline, m, 260, 10)).toBeNull();
   });
 
   it('horizontal line spans the whole width', () => {

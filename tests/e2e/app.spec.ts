@@ -1863,15 +1863,18 @@ test('drawing toolbar: › opens it; trend, horizontal, channel and fib draw by 
   await page.getByTestId('draw-fib').click();
   await page.mouse.click(...(await at(page, 0.65, 0.85)));
   await page.mouse.click(...(await at(page, 0.8, 0.3)));
+  // 수직선: 1번 (2026-11-29)
+  await page.getByTestId('draw-vline').click();
+  await page.mouse.click(...(await at(page, 0.3, 0.5)));
   d = await drawings(page);
-  expect(d.drawings.map((x) => x.kind)).toEqual(['trend', 'hline', 'channel', 'fib']);
-  expect(d.drawings.map((x) => x.points.length)).toEqual([2, 1, 3, 2]);
+  expect(d.drawings.map((x) => x.kind)).toEqual(['trend', 'hline', 'channel', 'fib', 'vline']);
+  expect(d.drawings.map((x) => x.points.length)).toEqual([2, 1, 3, 2, 1]);
   expect(await visibleRange(page)).toEqual(range0); // 점 찍기가 차트를 움직이지 않음
 
   // 새로고침해도 남고, 종목마다 따로
   await page.reload();
   await waitLive(page);
-  await expect.poll(async () => (await drawings(page)).drawings.length).toBe(4);
+  await expect.poll(async () => (await drawings(page)).drawings.length).toBe(5);
   await expect(page.getByTestId('draw-trend')).toBeVisible(); // 펼친 상태도 기억
   const symbol = page.getByTestId('symbol');
   await symbol.fill('DEMO-ETH');
@@ -1881,7 +1884,7 @@ test('drawing toolbar: › opens it; trend, horizontal, channel and fib draw by 
   await symbol.fill('DEMO-BTC');
   await symbol.press('Enter');
   await waitLive(page);
-  await expect.poll(async () => (await drawings(page)).drawings.length).toBe(4);
+  await expect.poll(async () => (await drawings(page)).drawings.length).toBe(5);
 });
 
 test('a drawing can be selected, its end point dragged, moved as a whole, and deleted with Delete', async ({ page }) => {

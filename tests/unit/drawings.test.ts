@@ -34,7 +34,7 @@ describe('timeToLogical / logicalToTime', () => {
 
 describe('drawings', () => {
   it('points needed per tool', () => {
-    expect(POINTS).toEqual({ trend: 2, hline: 1, channel: 3, fib: 2, measure: 2 });
+    expect(POINTS).toEqual({ trend: 2, hline: 1, vline: 1, channel: 3, fib: 2, measure: 2 });
   });
 
   it('fib retracement like TradingView: 1 at the first point, 0 at the second', () => {

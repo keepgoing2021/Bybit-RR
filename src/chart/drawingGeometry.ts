@@ -11,6 +11,8 @@ export interface DrawMapper {
   toY(price: number): number | null;
   /** 차트 영역 폭 (수평선이 끝까지 간다) */
   width: number;
+  /** 차트 영역 높이 (수직선이 끝까지 간다). 그릴 때만 채운다 */
+  height?: number;
   /** 지금 차트 시간봉 (ms). % 자의 봉 수 계산 */
   tfMs?: number;
 }
@@ -18,6 +20,7 @@ export interface DrawMapper {
 export type Shape =
   | { kind: 'trend'; a: Px; b: Px }
   | { kind: 'hline'; y: number; price: number }
+  | { kind: 'vline'; x: number; time: number }
   | { kind: 'channel'; a: [Px, Px]; b: [Px, Px]; mid: [Px, Px] }
   | { kind: 'fib'; x1: number; x2: number; a: Px; b: Px; levels: { level: number; price: number; y: number }[] }
   | { kind: 'measure'; a: Px; b: Px; diff: number; pct: number; bars: number; ms: number };
@@ -38,6 +41,10 @@ export function shapeOf(d: Drawing, m: DrawMapper): Shape | null {
   if (d.kind === 'hline') {
     const y = m.toY(p1.price);
     return y === null ? null : { kind: 'hline', y, price: p1.price };
+  }
+  if (d.kind === 'vline') {
+    const x = m.toX(p1.time);
+    return x === null ? null : { kind: 'vline', x, time: p1.time };
   }
   const a = px(m, p1.time, p1.price);
   const b = px(m, p2.time, p2.price);
@@ -107,6 +114,8 @@ export function hitTestDrawing(d: Drawing, m: DrawMapper, x: number, y: number):
       return near(s.a, s.b) ? { part: 'body' } : null;
     case 'hline':
       return Math.abs(y - s.y) <= LINE_TOL ? { part: 'body' } : null;
+    case 'vline':
+      return Math.abs(x - s.x) <= LINE_TOL ? { part: 'body' } : null;
     case 'measure': {
       const inside = x >= Math.min(s.a.x, s.b.x) - LINE_TOL && x <= Math.max(s.a.x, s.b.x) + LINE_TOL && y >= Math.min(s.a.y, s.b.y) - LINE_TOL && y <= Math.max(s.a.y, s.b.y) + LINE_TOL;
       return inside ? { part: 'body' } : null;
